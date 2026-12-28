@@ -74,7 +74,9 @@ for (const year of new Set(works.flatMap(w => (w.quarters || []).map(q => quarte
   const annual = path.join(source, 'meta', year);
   const mediaPointer = git(annual, 'ls-tree', 'HEAD', 'media');
   const mediaSha = /\bcommit ([0-9a-f]{40})\s+media$/.exec(mediaPointer)?.[1] || '';
-  commits[year] = { meta: git(annual, 'rev-parse', 'HEAD'), media: git(path.join(annual, 'media'), 'rev-parse', 'HEAD') || mediaSha };
+  const mediaRoot = path.join(annual, 'media');
+  const checkedOutMedia = fs.existsSync(path.join(mediaRoot, '.git')) ? git(mediaRoot, 'rev-parse', 'HEAD') : '';
+  commits[year] = { meta: git(annual, 'rev-parse', 'HEAD'), media: checkedOutMedia || mediaSha };
   if (!commits[year].media) {
     try { const r = await fetch(`https://api.github.com/repos/zccrs/anifin-media-${year}/commits/main`, { headers: { 'Accept': 'application/vnd.github+json' } }); if (r.ok) commits[year].media = (await r.json()).sha; } catch {}
   }
