@@ -1,0 +1,48 @@
+name: Build and deploy anime catalog
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 3 * * *'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout site
+        uses: actions/checkout@v4
+      - name: Checkout anifin-meta master and all annual repositories
+        uses: actions/checkout@v4
+        with:
+          repository: zccrs/anifin-meta
+          ref: master
+          path: source
+          fetch-depth: 0
+          submodules: recursive
+      - name: Generate static catalog JSON
+        run: node scripts/build-data.mjs source data/catalog.json
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
