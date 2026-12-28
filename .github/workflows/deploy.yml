@@ -20,14 +20,16 @@ jobs:
     steps:
       - name: Checkout site
         uses: actions/checkout@v4
-      - name: Checkout anifin-meta master and all annual repositories
+      - name: Checkout anifin-meta master repository list
         uses: actions/checkout@v4
         with:
           repository: zccrs/anifin-meta
           ref: master
           path: source
-          fetch-depth: 0
+          fetch-depth: 1
           submodules: recursive
+      - name: Update annual meta repositories to main
+        run: git -C source submodule update --init --remote --recursive
       - name: Generate static catalog JSON
         run: node scripts/build-data.mjs source data/catalog.json
       - name: Configure Pages
