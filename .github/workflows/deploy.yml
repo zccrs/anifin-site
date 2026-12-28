@@ -31,7 +31,8 @@ jobs:
       - name: Update annual meta repositories to their default branches
         run: |
           git -C source submodule foreach --quiet '
-            branch=$(git ls-remote --symref origin HEAD | head -n 1 | cut -d" " -f2 | sed "s#refs/heads/##")
+            set -e
+            branch=$(git ls-remote --symref origin HEAD | head -n 1 | cut -f2 | cut -d/ -f3)
             if [ -z "$branch" ]; then echo "Unable to resolve default branch for $name" >&2; exit 1; fi
             git fetch --depth=1 origin "$branch"
             git checkout --detach FETCH_HEAD

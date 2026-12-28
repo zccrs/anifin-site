@@ -16,7 +16,7 @@ node scripts/build-data.mjs source data/catalog.json
 
 ```sh
 git clone --recurse-submodules https://github.com/zccrs/anifin-meta.git source
-git -C source submodule foreach --quiet 'branch=$(git ls-remote --symref origin HEAD | head -n 1 | cut -d" " -f2 | sed "s#refs/heads/##"); git fetch --depth=1 origin "$branch" && git checkout --detach FETCH_HEAD'
+git -C source submodule foreach --quiet 'set -e; branch=$(git ls-remote --symref origin HEAD | head -n 1 | cut -f2 | cut -d/ -f3); git fetch --depth=1 origin "$branch"; git checkout --detach FETCH_HEAD'
 node scripts/build-data.mjs source data/catalog.json
 npx serve .
 ```
