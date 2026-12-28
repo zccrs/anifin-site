@@ -46,7 +46,7 @@ if (works.length) {
       const mediaDir = path.join(mediaRoot, ...mediaPath.split('/'));
       const findPoster = d => { try { return fs.readdirSync(d).find(x => /^poster\.(webp|jpe?g|png)$/i.test(x)); } catch { return ''; } };
       const localPoster = findPoster(dir) || findPoster(mediaDir);
-      const poster = localPoster ? `https://raw.githubusercontent.com/zccrs/${mediaRepo}/${mediaCommit || 'main'}/${quote(path.posix.join(mediaPath, localPoster))}` : '';
+      const poster = `https://raw.githubusercontent.com/zccrs/${mediaRepo}/${mediaCommit || 'main'}/${quote(path.posix.join(mediaPath, localPoster || 'poster.webp'))}`;
       if (poster && !w.poster) w.poster = poster;
       const seasonDirs = fs.readdirSync(dir, { withFileTypes: true }).filter(x => x.isDirectory() && /^Season\s+\d+/i.test(x.name));
       if (!seasonDirs.length && !w.seasons.length) w.seasons.push({ season: Number(tag(xml, 'seasonnumber')) || 1, episodes: [] });
@@ -71,7 +71,10 @@ if (works.length) {
 
 const commits = {};
 for (const year of new Set(works.flatMap(w => (w.quarters || []).map(q => quarterRe.exec(q)?.[1]).filter(Boolean)))) {
-  commits[year] = { meta: git(path.join(source, 'meta', year), 'rev-parse', 'HEAD'), media: git(path.join(source, 'meta', year, 'media'), 'rev-parse', 'HEAD') };
+  const annual = path.join(source, 'meta', year);
+  const mediaPointer = git(annual, 'ls-tree', 'HEAD', 'media');
+  const mediaSha = /\bcommit ([0-9a-f]{40})\s+media$/.exec(mediaPointer)?.[1] || '';
+  commits[year] = { meta: git(annual, 'rev-parse', 'HEAD'), media: git(path.join(annual, 'media'), 'rev-parse', 'HEAD') || mediaSha };
   if (!commits[year].media) {
     try { const r = await fetch(`https://api.github.com/repos/zccrs/anifin-media-${year}/commits/main`, { headers: { 'Accept': 'application/vnd.github+json' } }); if (r.ok) commits[year].media = (await r.json()).sha; } catch {}
   }
@@ -103,7 +106,7 @@ for (const w of works) {
     const localDir = path.join(source, dir);
     const foundPoster = (() => { try { return fs.readdirSync(localDir).find(x => /^poster\.(webp|jpe?g|png)$/i.test(x)); } catch { return ''; } })();
     const mediaCommit = commits[year]?.media || '';
-    if (mediaCommit) w.poster = `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaCommit}/${quote(path.posix.join(dir, foundPoster || 'poster.jpg'))}`;
+    if (mediaCommit) w.poster = `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaCommit}/${quote(path.posix.join(dir, foundPoster || 'poster.webp'))}`;
   }
   w.episodes = Number(w.episodes) || (w.seasons || []).reduce((n,s) => n + (s.episodes || []).length, 0);
   const updateTimes = (w.quarters || []).map(q => {
