@@ -28,10 +28,18 @@ jobs:
           path: source
           fetch-depth: 1
           submodules: recursive
-      - name: Update annual meta repositories to main
-        run: git -C source submodule update --init --remote --recursive
+      - name: Update annual meta repositories to their default branches
+        run: |
+          git -C source submodule foreach --quiet '
+            branch=$(git ls-remote --symref origin HEAD | head -n 1 | cut -d" " -f2 | sed "s#refs/heads/##")
+            if [ -z "$branch" ]; then echo "Unable to resolve default branch for $name" >&2; exit 1; fi
+            git fetch --depth=1 origin "$branch"
+            git checkout --detach FETCH_HEAD
+          '
       - name: Generate static catalog JSON
         run: node scripts/build-data.mjs source data/catalog.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact

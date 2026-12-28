@@ -17,11 +17,11 @@ const allTags = (xml, name) => [...String(xml || '').matchAll(new RegExp(`<${nam
 const mergeEpisode = (a, b) => ({ ...a, ...b });
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function fetchRetry(url) {
+async function fetchRetry(url, headers = {}) {
   let failure;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const response = await fetch(url, { headers: { 'Cache-Control': 'no-cache' } });
+      const response = await fetch(url, { headers: { 'Cache-Control': 'no-cache', ...headers } });
       if (response.status < 500 || attempt === 3) return response;
       failure = new Error(`HTTP ${response.status}`);
     } catch (error) { failure = error; }
@@ -38,8 +38,17 @@ function annualYears() {
   return Array.from({ length: 18 }, (_, i) => String(2010 + i));
 }
 
-async function readAnnualCatalog(year) {
-  const url = `https://raw.githubusercontent.com/zccrs/anifin-meta-${year}/main/catalog.json.gz`;
+async function defaultBranch(repository) {
+  const headers = { Accept: 'application/vnd.github+json' };
+  const token = process.env.GITHUB_TOKEN;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetchRetry(`https://api.github.com/repos/zccrs/${repository}`, headers);
+  if (!response.ok) throw new Error(`Failed to inspect zccrs/${repository}: HTTP ${response.status}`);
+  return (await response.json()).default_branch;
+}
+
+async function readAnnualCatalog(year, branch, mediaBranches) {
+  const url = `https://raw.githubusercontent.com/zccrs/anifin-meta-${year}/${branch}/catalog.json.gz`;
   const response = await fetchRetry(url);
   if (response.ok) {
     const raw = Buffer.from(await response.arrayBuffer());
@@ -51,11 +60,11 @@ async function readAnnualCatalog(year) {
     const parsed = JSON.parse(zlib.gunzipSync(fs.readFileSync(local)).toString('utf8'));
     return parsed.works || [];
   }
-  if (response.status === 404) return readNfoCatalog(year);
+  if (response.status === 404) return readNfoCatalog(year, mediaBranches);
   throw new Error(`Failed to read ${url}: HTTP ${response.status}`);
 }
 
-function readNfoCatalog(year) {
+function readNfoCatalog(year, mediaBranches) {
   const root = path.join(source, 'meta', year, '动漫');
   try { fs.accessSync(root); } catch { return []; }
   const works = [];
@@ -93,14 +102,14 @@ function readNfoCatalog(year) {
         season_number: seasons.length === 1 ? seasons[0].season : undefined,
         season_by_quarter: seasons.length ? { [quarter.name]: seasons.at(-1).season } : {},
         seasons, genres: allTags(xml, 'genre'),
-        poster: `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/main/${quotePath(relativePath)}/poster.webp`,
+        poster: `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaBranches[year] || 'main'}/${quotePath(relativePath)}/poster.webp`,
       });
     }
   }
   return works;
 }
 
-function normalize(work, sourceYear) {
+function normalize(work, sourceYear, mediaBranches) {
   const quarters = [...new Set((work.quarters || []).filter(q => quarterRe.test(String(q))))];
   const seasons = (work.seasons || []).map(season => ({
     ...season,
@@ -115,9 +124,10 @@ function normalize(work, sourceYear) {
   }));
   const quarter = quarters[0] || '';
   const year = (quarterRe.exec(quarter) || [,''])[1] || String(sourceYear);
+  const mediaBranch = mediaBranches[year] || 'main';
   const relativePath = String(work.path || '').replace(/^\/+/, '');
   const poster = relativePath
-    ? `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/main/${quotePath(relativePath)}/poster.webp`
+    ? `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaBranch}/${quotePath(relativePath)}/poster.webp`
     : '';
   const seasonByQuarter = { ...(work.season_by_quarter || {}) };
   const explicitSeason = Number(work.season_number) || (seasons.length === 1 ? seasons[0].season : 0);
@@ -140,14 +150,16 @@ function normalize(work, sourceYear) {
 }
 
 const years = annualYears();
+const metaBranches = Object.fromEntries(await Promise.all(years.map(async year => [year, await defaultBranch(`anifin-meta-${year}`)])));
+const mediaBranches = Object.fromEntries(await Promise.all(years.map(async year => [year, await defaultBranch(`anifin-media-${year}`)])));
 const catalogs = await Promise.all(years.map(async year => {
-  const works = await readAnnualCatalog(year);
+  const works = await readAnnualCatalog(year, metaBranches[year], mediaBranches);
   if (!works.length) console.warn(`No catalog/NFO entries found in anifin-meta-${year}`);
   return { year, works };
 }));
 const byId = new Map();
 for (const { year, works: annualWorks } of catalogs) for (const raw of annualWorks) {
-  const next = normalize(raw, year);
+  const next = normalize(raw, year, mediaBranches);
   if (!next.title || !next.quarters.length) continue;
   const old = byId.get(next.id);
   if (!old) { byId.set(next.id, next); continue; }
@@ -183,8 +195,8 @@ if (!works.length) throw new Error('No anime works were loaded from the annual m
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, JSON.stringify({
   generated_at: new Date().toISOString(),
-  sources: years.map(year => ({ repository: `zccrs/anifin-meta-${year}`, branch: 'main' })),
-  media_branch: 'main',
+  sources: years.map(year => ({ repository: `zccrs/anifin-meta-${year}`, branch: metaBranches[year] })),
+  media_branches: mediaBranches,
   works,
 }));
-console.log(`Wrote ${works.length} works from ${catalogs.filter(c => c.works.length).length} annual main catalogs to ${out}`);
+console.log(`Wrote ${works.length} works from ${catalogs.filter(c => c.works.length).length} annual default-branch catalogs to ${out}`);
