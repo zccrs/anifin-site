@@ -10,6 +10,11 @@ const quarterRe = /^(\d{4})年-(冬季番|春季番|夏季番|秋季番)$/;
 const quarterOrder = { 冬季番: 1, 春季番: 2, 夏季番: 3, 秋季番: 4 };
 const quote = s => encodeURIComponent(s).replace(/%2F/gi, '/');
 const git = (cwd, ...args) => { try { return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore','pipe','ignore'] }).trim(); } catch { return ''; } };
+const mediaCommitOfYear = year => {
+  const annual = path.join(source, 'meta', year), mediaRoot = path.join(annual, 'media');
+  if (fs.existsSync(path.join(mediaRoot, '.git'))) { const checked = git(mediaRoot, 'rev-parse', 'HEAD'); if (checked) return checked; }
+  return /\bcommit ([0-9a-f]{40})\s+media$/.exec(git(annual, 'ls-tree', 'HEAD', 'media'))?.[1] || '';
+};
 const text = s => String(s || '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
 const tag = (xml, name) => { const m = new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, 'i').exec(xml || ''); return m ? text(m[1].trim()) : ''; };
 const allTags = (xml, name) => [...String(xml || '').matchAll(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, 'gi'))].map(m => text(m[1].trim()));
@@ -37,10 +42,10 @@ if (works.length) {
       const title = tag(xml, 'title') || item.name;
       const key = createHash('sha1').update(`${title}\0${tag(xml, 'tmdbid') || tag(xml, 'imdbid')}`).digest('hex').slice(0, 12);
       let w = byKey.get(key);
-      if (!w) { w = { id: key, title, original_title: tag(xml, 'originaltitle'), year: tag(xml, 'year'), rating: tag(xml, 'rating'), plot: tag(xml, 'plot'), episodes: 0, quarters: [], season_by_quarter: {}, seasons: [], genres: allTags(xml, 'genre'), _path: dir }; byKey.set(key, w); }
+      if (!w) { w = { id: key, title, original_title: tag(xml, 'originaltitle'), year: tag(xml, 'year'), rating: tag(xml, 'rating'), plot: tag(xml, 'plot'), episodes: 0, quarters: [], season_by_quarter: {}, seasons: [], genres: allTags(xml, 'genre'), path: path.relative(source, dir).split(path.sep).join('/'), _path: dir }; byKey.set(key, w); }
       if (!w.quarters.includes(qdir.name)) w.quarters.push(qdir.name);
       const mediaRoot = path.join(source, 'meta', qdir.name.slice(0, 4), 'media');
-      const mediaCommit = git(mediaRoot, 'rev-parse', 'HEAD');
+      const mediaCommit = mediaCommitOfYear(qdir.name.slice(0, 4));
       const mediaRepo = `anifin-media-${qdir.name.slice(0, 4)}`;
       const mediaPath = path.posix.join('动漫', qdir.name, item.name);
       const mediaDir = path.join(mediaRoot, ...mediaPath.split('/'));
@@ -72,11 +77,7 @@ if (works.length) {
 const commits = {};
 for (const year of new Set(works.flatMap(w => (w.quarters || []).map(q => quarterRe.exec(q)?.[1]).filter(Boolean)))) {
   const annual = path.join(source, 'meta', year);
-  const mediaPointer = git(annual, 'ls-tree', 'HEAD', 'media');
-  const mediaSha = /\bcommit ([0-9a-f]{40})\s+media$/.exec(mediaPointer)?.[1] || '';
-  const mediaRoot = path.join(annual, 'media');
-  const checkedOutMedia = fs.existsSync(path.join(mediaRoot, '.git')) ? git(mediaRoot, 'rev-parse', 'HEAD') : '';
-  commits[year] = { meta: git(annual, 'rev-parse', 'HEAD'), media: checkedOutMedia || mediaSha };
+  commits[year] = { meta: git(annual, 'rev-parse', 'HEAD'), media: mediaCommitOfYear(year) };
   if (!commits[year].media) {
     try { const r = await fetch(`https://api.github.com/repos/zccrs/anifin-media-${year}/commits/main`, { headers: { 'Accept': 'application/vnd.github+json' } }); if (r.ok) commits[year].media = (await r.json()).sha; } catch {}
   }
@@ -113,9 +114,11 @@ for (const w of works) {
   w.episodes = Number(w.episodes) || (w.seasons || []).reduce((n,s) => n + (s.episodes || []).length, 0);
   const updateTimes = (w.quarters || []).map(q => {
     const year = (quarterRe.exec(q) || [,''])[1];
-    const rel = w.path ? String(w.path) : `动漫/${q}/${w.title}`;
+    const rel0 = w.path ? String(w.path) : `动漫/${q}/${w.title}`;
     const annual = path.join(source, 'meta', year);
-    return Number(git(fs.existsSync(annual) ? annual : source, 'log', '-1', '--format=%ct', '--', fs.existsSync(annual) ? rel.replace(/^.*?动漫\//, '动漫/') : rel)) || 0;
+    const inAnnual = fs.existsSync(annual);
+    const rel = inAnnual ? rel0.replace(/^meta\/\d{4}\//, '') : rel0;
+    return Number(git(inAnnual ? annual : source, 'log', '-1', '--format=%ct', '--', rel)) || 0;
   });
   if (!Number(w.updated)) w.updated = Math.max(0, ...updateTimes);
   w.seasons = (w.seasons || []).map(s => ({ ...s, episodes: (s.episodes || []).map(e => ({ ep: e.ep, name: e.name || '', plot: e.plot || '', aired: e.aired || '' })) }));
