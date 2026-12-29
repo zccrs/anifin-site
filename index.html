@@ -1,16 +1,22 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f5f7">
-  <meta name="description" content="Anifin 动漫库静态浏览站点">
-  <title>Anifin 动漫库</title>
-  <link rel="stylesheet" href="./style.css">
-</head>
-<body>
-  <header class="topbar"><a class="brand" href="#">Anifin <span>动漫库</span></a><div class="top-controls"><label class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="搜索作品" autocomplete="off"></label><label class="sort-label"><span>排序</span><select id="sort"><option value="updated">最近更新</option><option value="rating">评分从高到低</option><option value="rating_asc">评分从低到高</option><option value="title">标题升序</option><option value="title_desc">标题降序</option><option value="episodes">集数最多</option></select></label></div></header>
-  <main id="app"><div class="loading">正在载入动漫库…</div></main>
-  <script type="module" src="./app.js"></script>
-</body>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0c12" />
+    <meta name="description" content="Anifin 动漫库静态浏览站点" />
+    <title>Anifin</title>
+    <script>
+      try {
+        var t = localStorage.getItem('anifin_theme');
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.dataset.theme = t;
+        document.documentElement.style.colorScheme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body data-static="true">
+    <div id="root"></div>
+    <script type="module" src="/web/src/main.tsx"></script>
+  </body>
 </html>

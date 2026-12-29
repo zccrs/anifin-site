@@ -139,6 +139,7 @@ function mediaUrlFromSidecar(sourceYear, relativePath, filename, mediaBranches) 
 
 function normalize(work, sourceYear, mediaBranches) {
   const quarters = [...new Set((work.quarters || []).filter(q => quarterRe.test(String(q))))];
+  const relativePath = String(work.path || '').replace(/^\/+/, '');
   const seasons = (work.seasons || []).map(season => ({
     ...season,
     season: Number(season.season) || 1,
@@ -148,12 +149,14 @@ function normalize(work, sourceYear, mediaBranches) {
       name: text(ep.name || ''),
       plot: text(ep.plot || ''),
       aired: ep.aired || '',
+      thumb_url: ep.thumb && relativePath
+        ? `https://raw.githubusercontent.com/zccrs/anifin-media-${sourceYear}/${mediaBranches[sourceYear] || 'main'}/${quotePath(`${relativePath}/${ep.thumb}`)}`
+        : '',
     })).filter(ep => ep.ep > 0),
   }));
   const quarter = quarters[0] || '';
   const year = (quarterRe.exec(quarter) || [,''])[1] || String(sourceYear);
   const mediaBranch = mediaBranches[year] || 'main';
-  const relativePath = String(work.path || '').replace(/^\/+/, '');
   const poster = mediaUrlFromSidecar(sourceYear, relativePath, ['poster.webp', 'poster.jpg', 'poster.jpeg', 'poster.png'], mediaBranches);
   const fanart = mediaUrlFromSidecar(sourceYear, relativePath, ['fanart.jpg', 'fanart.webp', 'fanart.png'], mediaBranches);
   let actors = work.actors || [];
@@ -182,6 +185,11 @@ function normalize(work, sourceYear, mediaBranches) {
     seasons,
     poster,
     fanart,
+    has_poster: Boolean(poster),
+    has_fanart: Boolean(fanart),
+    media_base: relativePath
+      ? `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaBranch}/${quotePath(relativePath)}`
+      : '',
     actors,
     updated: Number(work.updated) || 0,
   };

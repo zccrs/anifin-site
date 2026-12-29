@@ -42,12 +42,25 @@ jobs:
         run: node scripts/build-data.mjs source data/catalog.json
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Prepare catalog for the static app
+        run: cp data/catalog.json public/data/catalog.json
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build the Anifin React app for GitHub Pages
+        run: |
+          npm ci
+          npm run build
+        env:
+          VITE_STATIC_SITE: '1'
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: dist
   deploy:
     environment:
       name: github-pages

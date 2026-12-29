@@ -1,6 +1,6 @@
 # Anifin Site
 
-Anifin 动漫库的静态浏览站点，部署在 GitHub Pages。页面提供首页季度切换、评分 / 标题 / 集数排序、作品卡片和作品详情中的季集列表。
+Anifin 动漫库的静态浏览站点，部署在 GitHub Pages。前端复用 Anifin 应用的 `web/src/App.tsx`、组件库和 `web/src/styles.css`，构建时将 `/api` 作品读取替换为 `data/catalog.json`。首页和详情页沿用应用的轮播、玻璃导航、卡片、季集与 cast 布局；搜索在本地筛选目录。
 
 ## 数据生成
 
@@ -18,7 +18,11 @@ node scripts/build-data.mjs source data/catalog.json
 git clone --recurse-submodules https://github.com/zccrs/anifin-meta.git source
 git -C source submodule foreach --quiet 'set -e; branch=$(git ls-remote --symref origin HEAD | head -n 1 | cut -f2 | cut -d/ -f3); git fetch --depth=1 origin "$branch"; git checkout --detach FETCH_HEAD'
 node scripts/build-data.mjs source data/catalog.json
-npx serve .
+mkdir -p public/data
+cp data/catalog.json public/data/catalog.json
+npm ci
+VITE_STATIC_SITE=1 npm run build
+npx serve dist
 ```
 
 GitHub Pages 由 `.github/workflows/deploy.yml` 发布。
