@@ -8,6 +8,19 @@ const out = path.resolve(process.argv[3] || 'data/catalog.json');
 let submoduleConfig = '';
 try { submoduleConfig = fs.readFileSync(path.join(source, '.gitmodules'), 'utf8'); } catch {}
 const quarterRe = /^(\d{4})年-(冬季番|春季番|夏季番|秋季番)$/;
+function quarterFromDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''));
+  if (!match) return '';
+  const year = Number(match[1]), month = Number(match[2]);
+  const season = month <= 3 ? '冬季番' : month <= 6 ? '春季番' : month <= 9 ? '夏季番' : '秋季番';
+  return `${year}年-${season}`;
+}
+function weekdayFromDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''));
+  if (!match) return null;
+  const day = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay();
+  return (day + 6) % 7;
+}
 const qnum = q => {
   const m = quarterRe.exec(q || '');
   return m ? Number(m[1]) * 100 + ({ 冬季番: 1, 春季番: 4, 夏季番: 7, 秋季番: 10 })[m[2]] : 0;
@@ -175,6 +188,21 @@ function normalize(work, sourceYear, mediaBranches) {
   const seasonByQuarter = { ...(work.season_by_quarter || {}) };
   const explicitSeason = Number(work.season_number) || (seasons.length === 1 ? seasons[0].season : 0);
   if (explicitSeason) for (const q of quarters) seasonByQuarter[q] ??= explicitSeason;
+  const weekdays = { ...(work.weekdays || {}) };
+  const datedEpisodes = seasons.flatMap(s => s.episodes || []).filter(ep => ep.aired);
+  for (const q of quarters) {
+    if (Number.isInteger(weekdays[q])) continue;
+    const match = datedEpisodes.find(ep => quarterFromDate(ep.aired) === q);
+    const fallbackDates = [work.first_air_date, work.first_aired, work.air_date, work.aired, work.premiered];
+    const date = match?.aired || fallbackDates.find(value => quarterFromDate(value) === q);
+    let weekday = date ? weekdayFromDate(date) : null;
+    if (weekday == null) {
+      const raw = work.weekday ?? work.air_weekday ?? work.broadcast_weekday;
+      const n = Number(raw);
+      if (Number.isInteger(n) && n >= 0 && n <= 6) weekday = n;
+    }
+    if (weekday != null) weekdays[q] = weekday;
+  }
   return {
     ...work,
     id: String(work.id || work.tmdb || work.imdb || `${sourceYear}-${work.title || ''}`),
@@ -185,6 +213,7 @@ function normalize(work, sourceYear, mediaBranches) {
     rating: work.rating || '',
     episodes: Number(work.episodes) || seasons.reduce((n, s) => n + s.episodes.length, 0),
     quarters,
+    weekdays,
     season_by_quarter: seasonByQuarter,
     seasons,
     poster,
@@ -226,6 +255,7 @@ for (const { year, works: annualWorks } of catalogs) for (const raw of annualWor
     ...old,
     ...next,
     quarters: [...new Set([...(old.quarters || []), ...next.quarters])].sort((a, b) => qnum(b) - qnum(a)),
+    weekdays: { ...(old.weekdays || {}), ...(next.weekdays || {}) },
     season_by_quarter: { ...(old.season_by_quarter || {}), ...(next.season_by_quarter || {}) },
     seasons: [...mergedSeasons.values()].sort((a, b) => a.season - b.season),
   });

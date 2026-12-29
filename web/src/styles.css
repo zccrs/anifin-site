@@ -267,3 +267,6 @@ html[data-theme="dark"] .onboarding-dialog { background: #1c2230; color: #f0f3fa
   .onboarding-flow { gap: 3px; padding: 12px 5px; }
   .onboarding-node { padding: 7px 5px; font-size: 12px; }
 }
+
+/* The static catalog has no community correction backend. */
+body[data-static="true"] [data-correction] { display: none !important; }
