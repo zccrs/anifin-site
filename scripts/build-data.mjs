@@ -166,7 +166,11 @@ function normalize(work, sourceYear, mediaBranches) {
   actors = actors.map(actor => {
     const value = String(actor.image || '');
     const file = /[?&]path=([^&]+)/.exec(value)?.[1];
-    return { ...actor, image: file ? `https://raw.githubusercontent.com/zccrs/anifin-meta-common/main/cast/${quotePath(decodeURIComponent(file).replace(/^cast\//, ''))}` : value };
+    const relativeCastPath = file ? decodeURIComponent(file).replace(/^\/+/, '') : '';
+    const image = relativeCastPath
+      ? (mediaUrlFromSidecar('common', 'cast', relativeCastPath.split('/').at(-1), mediaBranches) || value)
+      : value;
+    return { ...actor, image };
   });
   const seasonByQuarter = { ...(work.season_by_quarter || {}) };
   const explicitSeason = Number(work.season_number) || (seasons.length === 1 ? seasons[0].season : 0);
@@ -197,7 +201,8 @@ function normalize(work, sourceYear, mediaBranches) {
 
 const years = annualYears();
 const metaBranches = Object.fromEntries(await Promise.all(years.map(async year => [year, configuredMetaBranch(year) || await defaultBranch(`anifin-meta-${year}`)])));
-const mediaBranches = Object.fromEntries(await Promise.all(years.map(async year => [year, await defaultBranch(`anifin-media-${year}`)])));
+const mediaYears = [...years, 'common'];
+const mediaBranches = Object.fromEntries(await Promise.all(mediaYears.map(async year => [year, await defaultBranch(`anifin-media-${year}`)])));
 const catalogs = await Promise.all(years.map(async year => {
   const works = await readAnnualCatalog(year, metaBranches[year], mediaBranches);
   if (!works.length) console.warn(`No catalog/NFO entries found in anifin-meta-${year}`);
