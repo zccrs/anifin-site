@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="#">Anifin <span>动漫库</span></a><label class="sort-label">排序<select id="sort"><option value="updated">最近更新</option><option value="rating">评分从高到低</option><option value="rating_asc">评分从低到高</option><option value="title">标题升序</option><option value="title_desc">标题降序</option><option value="episodes">集数最多</option></select></label></header>
+  <header class="topbar"><a class="brand" href="#">Anifin <span>动漫库</span></a><div class="top-controls"><label class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="搜索作品" autocomplete="off"></label><label class="sort-label"><span>排序</span><select id="sort"><option value="updated">最近更新</option><option value="rating">评分从高到低</option><option value="rating_asc">评分从低到高</option><option value="title">标题升序</option><option value="title_desc">标题降序</option><option value="episodes">集数最多</option></select></label></div></header>
   <main id="app"><div class="loading">正在载入动漫库…</div></main>
   <script type="module" src="./app.js"></script>
 </body>

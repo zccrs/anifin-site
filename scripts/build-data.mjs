@@ -96,17 +96,39 @@ function readNfoCatalog(year, mediaBranches) {
         seasons.push({ season: seasonNo, episodes: episodes.sort((a, b) => a.ep - b.ep) });
       }
       const relativePath = path.posix.join('动漫', quarter.name, item.name);
+      const poster = mediaUrlFromSidecar(year, relativePath, ['poster.webp', 'poster.jpg', 'poster.jpeg', 'poster.png'], mediaBranches)
+        || `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaBranches[year] || 'main'}/${quotePath(relativePath)}/poster.webp`;
+      const fanart = mediaUrlFromSidecar(year, relativePath, ['fanart.jpg', 'fanart.webp', 'fanart.png'], mediaBranches)
+        || `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaBranches[year] || 'main'}/${quotePath(relativePath)}/fanart.jpg`;
       works.push({
         id, title, original_title: tag(xml, 'originaltitle'), year: tag(xml, 'year'), rating: tag(xml, 'rating'), plot: tag(xml, 'plot'),
         tmdb, imdb, episodes: seasons.reduce((n, s) => n + s.episodes.length, 0), quarters: [quarter.name], path: relativePath,
         season_number: seasons.length === 1 ? seasons[0].season : undefined,
         season_by_quarter: seasons.length ? { [quarter.name]: seasons.at(-1).season } : {},
         seasons, genres: allTags(xml, 'genre'),
-        poster: `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaBranches[year] || 'main'}/${quotePath(relativePath)}/poster.webp`,
+        poster, fanart,
       });
     }
   }
   return works;
+}
+
+function mediaUrlFromSidecar(sourceYear, relativePath, filename, mediaBranches) {
+  if (!relativePath) return '';
+  for (const name of (Array.isArray(filename) ? filename : [filename])) {
+    const sidecar = path.join(source, 'meta', sourceYear, ...relativePath.split('/'), `${name}.anifin-stat`);
+    try {
+      const doc = JSON.parse(fs.readFileSync(sidecar, 'utf8'));
+      const raw = String(doc.path || '').replace(/^\/+/, '');
+      const m = /^(anifin-media-(?:\d{4}|common))\/(.+)$/.exec(raw);
+      if (m) {
+        const year = /-(\d{4})$/.exec(m[1])?.[1] || sourceYear;
+        return `https://raw.githubusercontent.com/zccrs/${m[1]}/${mediaBranches[year] || 'main'}/${quotePath(m[2])}`;
+      }
+      if (raw) return `https://raw.githubusercontent.com/zccrs/anifin-media-${sourceYear}/${mediaBranches[sourceYear] || 'main'}/${quotePath(raw)}`;
+    } catch {}
+  }
+  return '';
 }
 
 function normalize(work, sourceYear, mediaBranches) {
@@ -126,9 +148,19 @@ function normalize(work, sourceYear, mediaBranches) {
   const year = (quarterRe.exec(quarter) || [,''])[1] || String(sourceYear);
   const mediaBranch = mediaBranches[year] || 'main';
   const relativePath = String(work.path || '').replace(/^\/+/, '');
-  const poster = relativePath
-    ? `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaBranch}/${quotePath(relativePath)}/poster.webp`
-    : '';
+  const poster = mediaUrlFromSidecar(sourceYear, relativePath, ['poster.webp', 'poster.jpg', 'poster.jpeg', 'poster.png'], mediaBranches)
+    || (relativePath ? `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaBranch}/${quotePath(relativePath)}/poster.webp` : '');
+  const fanart = mediaUrlFromSidecar(sourceYear, relativePath, ['fanart.jpg', 'fanart.webp', 'fanart.png'], mediaBranches)
+    || (relativePath ? `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaBranch}/${quotePath(relativePath)}/fanart.jpg` : '');
+  let actors = work.actors || [];
+  if (!actors.length && relativePath) {
+    try { actors = JSON.parse(fs.readFileSync(path.join(source, 'meta', sourceYear, ...relativePath.split('/'), 'cast.json'), 'utf8')).actors || []; } catch {}
+  }
+  actors = actors.map(actor => {
+    const value = String(actor.image || '');
+    const file = /[?&]path=([^&]+)/.exec(value)?.[1];
+    return { ...actor, image: file ? `https://raw.githubusercontent.com/zccrs/anifin-meta-common/main/cast/${quotePath(decodeURIComponent(file).replace(/^cast\//, ''))}` : value };
+  });
   const seasonByQuarter = { ...(work.season_by_quarter || {}) };
   const explicitSeason = Number(work.season_number) || (seasons.length === 1 ? seasons[0].season : 0);
   if (explicitSeason) for (const q of quarters) seasonByQuarter[q] ??= explicitSeason;
@@ -145,6 +177,8 @@ function normalize(work, sourceYear, mediaBranches) {
     season_by_quarter: seasonByQuarter,
     seasons,
     poster,
+    fanart,
+    actors,
     updated: Number(work.updated) || 0,
   };
 }
