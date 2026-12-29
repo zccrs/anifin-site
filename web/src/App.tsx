@@ -1759,7 +1759,7 @@ export default function App() {
                 检查更新
               </button>
             )}
-            {page === 'detail' && cur && !STATIC_SITE && (
+            {page === 'detail' && cur && (
               <>
               <div className="relative">
                 <button type="button" aria-expanded={detailMenuOpen}
@@ -1952,11 +1952,11 @@ export default function App() {
               {(() => { const ep0 = (((detailSeasonObj && (detailSeasonObj.episodes || detailSeasonObj.eps)) || []) as Any[]).find((e0: Any) => e0 && e0.thumb); const img = cur.has_poster ? posterUrl(cur) : (ep0 && ep0.thumb ? ('/api/img?path=' + encodeURIComponent((cur.path || '') + '/' + ep0.thumb) + (ep0.thumb_v ? ('&v=' + encodeURIComponent(ep0.thumb_v)) : '')) : ''); return img ? <img src={img} alt={cur.title || ''} className="absolute inset-0 size-full object-cover" style={{ objectPosition: 'center 22%' }} /> : <div className="absolute inset-0 flex items-center justify-center bg-white/10 text-6xl font-bold text-white/50">{(cur.title || '?').slice(0, 1)}</div> })()}
               <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0) 28%, rgba(0,0,0,.45) 58%, rgba(0,0,0,.88) 100%)' }} />
               <div className="absolute inset-x-0 bottom-[56px] flex flex-col items-center gap-1.5 px-4 text-center">
-                {!STATIC_SITE && (detailFollowed ? (
+                {detailFollowed ? (
                   <span role="status" className="gbtn gbtn-hero inline-flex h-10 shrink-0 items-center justify-center rounded-full px-4 text-[13px] font-semibold md:h-11">已追番</span>
                 ) : (
                   <button type="button" className="gbtn gbtn-hero inline-flex h-10 shrink-0 items-center justify-center rounded-full px-4 text-[13px] font-semibold md:h-11" onClick={() => openChannel(cur)}>开始追番</button>
-                ))}
+                )}
                 {canSwitchDetailSeason ? (
                   <span className="relative inline-flex max-w-full items-center justify-center">
                   <span className="relative inline-flex w-full max-w-full items-center justify-center">
