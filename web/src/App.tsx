@@ -1406,7 +1406,7 @@ export default function App() {
     { value: 'downloads', label: '下载', icon: I.downloads },
     { value: 'storage', label: '存储', icon: I.storage },
     { value: 'settings', label: '设置', icon: I.settings },
-  ].filter((tab) => !STATIC_SITE || tab.value === 'home')
+  ]
   const hero = heroPool[heroIdx] || null
 
 
@@ -1546,7 +1546,7 @@ export default function App() {
     setCtx(o)
   }
   const closeCtx = () => { ctxRef.current = null; setCtx(null) }
-  const ctxHandlers = (w: Any) => STATIC_SITE ? {} : ({
+  const ctxHandlers = (w: Any) => ({
     onContextMenu: (e: Any) => { e.preventDefault(); e.stopPropagation(); openCtx(e.clientX, e.clientY, w) },
     onTouchStart: (e: Any) => {
       const t = e.touches[0]
@@ -1791,10 +1791,10 @@ export default function App() {
             )}
           </div>
           <div className="flex items-center gap-1.5 justify-self-end">
-            {!STATIC_SITE && <button className="gbtn relative inline-flex size-11 items-center justify-center rounded-full [&_svg]:size-[18px]" aria-label="通知" onClick={() => setNoteOpen((v) => !v)}>
+            <button className="gbtn relative inline-flex size-11 items-center justify-center rounded-full [&_svg]:size-[18px]" aria-label="通知" onClick={() => setNoteOpen((v) => !v)}>
               {I.bell}
               {unread > 0 && <span className="absolute right-2.5 top-2.5 size-2 rounded-full bg-red-500" />}
-            </button>}
+            </button>
             <button className="gbtn inline-flex size-11 items-center justify-center rounded-full [&_svg]:!size-[19px]" aria-label="切换主题" onClick={toggleTheme}>
               {I.theme}
             </button>
@@ -2025,7 +2025,6 @@ export default function App() {
                 </Panel>
               )}
               {(() => {
-                if (STATIC_SITE) return null
                 const dsn0 = Number(detailSn || 1)
                 const so0 = (cur.seasons || []).find((x: Any) => Number(x.season) === dsn0) || detailSeasonObj || null
                 const eps0 = so0 ? ((so0.episodes || so0.eps || []) as Any[]).map((x: Any) => Array.isArray(x) ? ({ ep: x[0], name: x[1] }) : x) : []
@@ -2236,7 +2235,7 @@ export default function App() {
                           onCorrect={() => setCommunityWork({ ...cur, contributionTarget: { kind: 'episode', season: s.season, episode: e.ep, label: '第' + s.season + '季第' + e.ep + '集' }, communityMode: 'issue' })}>
                         <div className="overflow-hidden rounded-xl">
                           <div className="flex w-full items-start gap-3 p-2 pr-6 text-left">
-                            <button type="button" disabled={STATIC_SITE} className="flex w-[112px] shrink-0 flex-col gap-1 text-left disabled:cursor-default"
+                            <button type="button" className="flex w-[112px] shrink-0 flex-col gap-1 text-left"
                               aria-label={'查看第' + e.ep + '集视频信息'} title={epVideos.length ? '点击查看本集视频信息' : '暂无视频信息'}
                               onClick={(ev: Any) => { ev.stopPropagation(); setVideoPopup({ season: s.season, ep: e.ep, videos: epVideos }) }}>
                               <span className="relative block aspect-video w-full overflow-hidden rounded-lg bg-black/10">
@@ -2270,7 +2269,7 @@ export default function App() {
 
                             </button>
                           </div>
-                          {!STATIC_SITE && open && e.has_danmaku && <a className="mx-3 mb-2 inline-block text-xs text-[var(--accent)]"
+                          {open && e.has_danmaku && <a className="mx-3 mb-2 inline-block text-xs text-[var(--accent)]"
                             href={'/api/work/danmaku?id=' + encodeURIComponent(cur.id) + '&season=' + s.season + '&episode=' + e.ep}
                             download>下载本集弹幕数据</a>}
                         </div>
@@ -2685,7 +2684,7 @@ export default function App() {
         </div>
       </div>
 
-      {!STATIC_SITE && videoPopup && (
+      {videoPopup && (
         <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/45 p-3" onClick={() => setVideoPopup(null)}>
           <div role="dialog" aria-modal="true" aria-label="本集视频信息"
             className="max-h-[85vh] w-full max-w-2xl overflow-auto rounded-2xl border border-[color:var(--hairline)] bg-[color:var(--surface)] p-4 text-[color:var(--fg)] shadow-[0_18px_48px_rgba(0,0,0,.28)]"
@@ -2733,7 +2732,7 @@ export default function App() {
           </div>
         </div>
       )}
-      {!STATIC_SITE && communityWork && (communityWork.communityMode === 'pr'
+      {communityWork && (communityWork.communityMode === 'pr'
         ? <ContributionDialog work={communityWork} onClose={() => setCommunityWork(null)} onConnect={() => {
             setCommunityWork(null); goPage('settings'); scrollToSetting('set-community')
           }} />
