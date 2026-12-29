@@ -96,10 +96,8 @@ function readNfoCatalog(year, mediaBranches) {
         seasons.push({ season: seasonNo, episodes: episodes.sort((a, b) => a.ep - b.ep) });
       }
       const relativePath = path.posix.join('动漫', quarter.name, item.name);
-      const poster = mediaUrlFromSidecar(year, relativePath, ['poster.webp', 'poster.jpg', 'poster.jpeg', 'poster.png'], mediaBranches)
-        || `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaBranches[year] || 'main'}/${quotePath(relativePath)}/poster.webp`;
-      const fanart = mediaUrlFromSidecar(year, relativePath, ['fanart.jpg', 'fanart.webp', 'fanart.png'], mediaBranches)
-        || `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaBranches[year] || 'main'}/${quotePath(relativePath)}/fanart.jpg`;
+      const poster = mediaUrlFromSidecar(year, relativePath, ['poster.webp', 'poster.jpg', 'poster.jpeg', 'poster.png'], mediaBranches);
+      const fanart = mediaUrlFromSidecar(year, relativePath, ['fanart.jpg', 'fanart.webp', 'fanart.png'], mediaBranches);
       works.push({
         id, title, original_title: tag(xml, 'originaltitle'), year: tag(xml, 'year'), rating: tag(xml, 'rating'), plot: tag(xml, 'plot'),
         tmdb, imdb, episodes: seasons.reduce((n, s) => n + s.episodes.length, 0), quarters: [quarter.name], path: relativePath,
@@ -148,10 +146,8 @@ function normalize(work, sourceYear, mediaBranches) {
   const year = (quarterRe.exec(quarter) || [,''])[1] || String(sourceYear);
   const mediaBranch = mediaBranches[year] || 'main';
   const relativePath = String(work.path || '').replace(/^\/+/, '');
-  const poster = mediaUrlFromSidecar(sourceYear, relativePath, ['poster.webp', 'poster.jpg', 'poster.jpeg', 'poster.png'], mediaBranches)
-    || (relativePath ? `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaBranch}/${quotePath(relativePath)}/poster.webp` : '');
-  const fanart = mediaUrlFromSidecar(sourceYear, relativePath, ['fanart.jpg', 'fanart.webp', 'fanart.png'], mediaBranches)
-    || (relativePath ? `https://raw.githubusercontent.com/zccrs/anifin-media-${year}/${mediaBranch}/${quotePath(relativePath)}/fanart.jpg` : '');
+  const poster = mediaUrlFromSidecar(sourceYear, relativePath, ['poster.webp', 'poster.jpg', 'poster.jpeg', 'poster.png'], mediaBranches);
+  const fanart = mediaUrlFromSidecar(sourceYear, relativePath, ['fanart.jpg', 'fanart.webp', 'fanart.png'], mediaBranches);
   let actors = work.actors || [];
   if (!actors.length && relativePath) {
     try { actors = JSON.parse(fs.readFileSync(path.join(source, 'meta', sourceYear, ...relativePath.split('/'), 'cast.json'), 'utf8')).actors || []; } catch {}
