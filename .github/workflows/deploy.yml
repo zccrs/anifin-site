@@ -28,11 +28,12 @@ jobs:
           path: source
           fetch-depth: 1
           submodules: recursive
-      - name: Update annual meta repositories to their default branches
+      - name: Update annual meta repositories to configured live branches
         run: |
           git -C source submodule foreach --quiet '
             set -e
-            branch=$(git ls-remote --symref origin HEAD | head -n 1 | cut -f2 | cut -d/ -f3)
+            branch=$(git config -f "$toplevel/.gitmodules" "submodule.$name.branch" || true)
+            if [ -z "$branch" ]; then branch=$(git ls-remote --symref origin HEAD | head -n 1 | cut -f2 | cut -d/ -f3); fi
             if [ -z "$branch" ]; then echo "Unable to resolve default branch for $name" >&2; exit 1; fi
             git fetch --depth=1 origin "$branch"
             git checkout --detach FETCH_HEAD

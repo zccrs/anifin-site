@@ -5,6 +5,8 @@ import { createHash } from 'node:crypto';
 
 const source = path.resolve(process.argv[2] || 'source');
 const out = path.resolve(process.argv[3] || 'data/catalog.json');
+let submoduleConfig = '';
+try { submoduleConfig = fs.readFileSync(path.join(source, '.gitmodules'), 'utf8'); } catch {}
 const quarterRe = /^(\d{4})年-(冬季番|春季番|夏季番|秋季番)$/;
 const qnum = q => {
   const m = quarterRe.exec(q || '');
@@ -45,6 +47,12 @@ async function defaultBranch(repository) {
   const response = await fetchRetry(`https://api.github.com/repos/zccrs/${repository}`, headers);
   if (!response.ok) throw new Error(`Failed to inspect zccrs/${repository}: HTTP ${response.status}`);
   return (await response.json()).default_branch;
+}
+
+function configuredMetaBranch(year) {
+  const pattern = new RegExp(`\\[submodule\\s+"meta/${year}"\\]([\\s\\S]*?)(?=\\n\\[|$)`);
+  const block = pattern.exec(submoduleConfig)?.[1] || '';
+  return /^\s*branch\s*=\s*(\S+)/m.exec(block)?.[1] || '';
 }
 
 async function readAnnualCatalog(year, branch, mediaBranches) {
@@ -180,7 +188,7 @@ function normalize(work, sourceYear, mediaBranches) {
 }
 
 const years = annualYears();
-const metaBranches = Object.fromEntries(await Promise.all(years.map(async year => [year, await defaultBranch(`anifin-meta-${year}`)])));
+const metaBranches = Object.fromEntries(await Promise.all(years.map(async year => [year, configuredMetaBranch(year) || await defaultBranch(`anifin-meta-${year}`)])));
 const mediaBranches = Object.fromEntries(await Promise.all(years.map(async year => [year, await defaultBranch(`anifin-media-${year}`)])));
 const catalogs = await Promise.all(years.map(async year => {
   const works = await readAnnualCatalog(year, metaBranches[year], mediaBranches);
